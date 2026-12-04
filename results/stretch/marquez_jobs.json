@@ -1,0 +1,96 @@
+{
+  "codes": [
+    201,
+    201,
+    201,
+    201,
+    201,
+    201,
+    201,
+    201
+  ],
+  "jobs": [
+    {
+      "namespace": "urn:ai20k:t2:day20",
+      "name": "ingest_orders",
+      "run_ids": [
+        "9b7f7fdf-d7fc-4ad5-8d52-652cb5c1ad15"
+      ],
+      "inputs": [
+        {
+          "namespace": "urn:ai20k:t2:day20",
+          "name": "source.orders"
+        }
+      ],
+      "outputs": [
+        {
+          "namespace": "urn:ai20k:t2:day20",
+          "name": "bronze.order_events"
+        }
+      ]
+    },
+    {
+      "namespace": "urn:ai20k:t2:day20",
+      "name": "normalize_orders",
+      "run_ids": [
+        "c840ad71-0d4f-544e-8637-065fbd10fef4"
+      ],
+      "inputs": [
+        {
+          "namespace": "urn:ai20k:t2:day20",
+          "name": "bronze.order_events"
+        }
+      ],
+      "outputs": [
+        {
+          "namespace": "urn:ai20k:t2:day20",
+          "name": "silver.orders"
+        }
+      ]
+    },
+    {
+      "namespace": "urn:ai20k:t2:day20",
+      "name": "publish_gold",
+      "run_ids": [
+        "6ec17e71-5cc7-5e49-9440-86ef278dc0ab"
+      ],
+      "inputs": [
+        {
+          "namespace": "urn:ai20k:t2:day20",
+          "name": "silver.orders"
+        }
+      ],
+      "outputs": [
+        {
+          "namespace": "urn:ai20k:t2:day20",
+          "name": "gold.orders"
+        }
+      ]
+    },
+    {
+      "namespace": "urn:ai20k:t2:day20",
+      "name": "serve_orders_agent",
+      "run_ids": [
+        "763e91db-d3fc-519b-8144-86dd497712ef"
+      ],
+      "inputs": [
+        {
+          "namespace": "urn:ai20k:t2:day20",
+          "name": "silver.orders"
+        }
+      ],
+      "outputs": [
+        {
+          "namespace": "urn:ai20k:t2:day20",
+          "name": "serving.orders_agent"
+        }
+      ]
+    }
+  ],
+  "run_ids": [
+    "6ec17e71-5cc7-5e49-9440-86ef278dc0ab",
+    "763e91db-d3fc-519b-8144-86dd497712ef",
+    "9b7f7fdf-d7fc-4ad5-8d52-652cb5c1ad15",
+    "c840ad71-0d4f-544e-8637-065fbd10fef4"
+  ]
+}

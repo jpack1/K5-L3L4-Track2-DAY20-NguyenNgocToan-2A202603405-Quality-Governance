@@ -1,0 +1,26 @@
+{
+  "cases": [
+    {
+      "case": "minor_rename",
+      "core": "BLOCK",
+      "core_reason": "BREAKING_REQUIRES_MAJOR",
+      "breaking_exit": 1,
+      "ci_exit": 0
+    },
+    {
+      "case": "major_unapproved",
+      "core": "BLOCK",
+      "core_reason": "MISSING_CONSUMER_APPROVAL",
+      "breaking_exit": 1,
+      "ci_exit": 0
+    },
+    {
+      "case": "major_approved",
+      "core": "PASS",
+      "core_reason": "MIGRATION_VERIFIED",
+      "breaking_exit": 1,
+      "ci_exit": 0
+    }
+  ],
+  "explanation": "DCC checks breaking structure and candidate data. The core gate also requires an adequate version, digest-bound consumer approvals, and a verified migration."
+}

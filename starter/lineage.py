@@ -1,5 +1,6 @@
 from collections import defaultdict, deque
 
+from lib.clock import parse_utc
 from lib.runevent import column_lineage_facet, dataset, to_wire
 from lib.types import ColumnEdge, ColumnRef, DatasetRef, ImpactResult, RunContext
 
@@ -34,7 +35,9 @@ def build_run_event(context: RunContext, event_type: str, inputs: list[DatasetRe
     if event_type not in {"START", "COMPLETE", "FAIL"}:
         raise ValueError("Loại sự kiện lineage chưa được hỗ trợ")
     sources = [dataset(ref) for ref in sorted(inputs)]
-    raise NotImplementedError("TODO CP4: build_run_event")
+    published = ([dataset(ref, column_lineage_facet(ref, column_edges)) for ref in sorted(outputs)]
+                 if event_type == "COMPLETE" else [])
+    return to_wire(context, event_type, sources, published)
 
 
 def trace_impact(events: list[dict], origin: ColumnRef, run_ids: set[str],
@@ -50,4 +53,38 @@ def trace_impact(events: list[dict], origin: ColumnRef, run_ids: set[str],
 
     Khi bị kẹt, xem docs/PSEUDOCODE.md và Ch5 s45–s58, Ch7 s75–s77 và s96.
     """
-    raise NotImplementedError("TODO CP4: trace_impact")
+    by_run = defaultdict(list)
+    for event in events:
+        identifier = event["run"]["runId"]
+        if identifier in run_ids:
+            by_run[identifier].append(event)
+
+    observed = set()
+    for run_events in by_run.values():
+        if len(run_events) != 2:
+            continue
+        start, complete = sorted(run_events, key=lambda event: parse_utc(event["eventTime"]))
+        if (start["eventType"], complete["eventType"]) != ("START", "COMPLETE"):
+            continue
+        job_key = ("namespace", "name")
+        if any(start["job"][key] != complete["job"][key] for key in job_key):
+            continue
+        for output in complete["outputs"]:
+            facet = output.get("facets", {}).get("columnLineage", {})
+            for field, mapping in facet.get("fields", {}).items():
+                target = ColumnRef(output["namespace"], output["name"], field)
+                for raw in mapping["inputFields"]:
+                    source = ColumnRef(raw["namespace"], raw["name"], raw["field"])
+                    observed.add(ColumnEdge(source, target))
+
+    confirmed = reachable(origin, observed)
+    possible = reachable(origin, observed | expected_edges)
+    impacts, paths = {}, {}
+    for target, path in possible.items():
+        if target == origin:
+            continue
+        key = f"{target.name}/{target.field}"
+        impacts[key] = "CONFIRMED_IMPACT" if target in confirmed else "POSSIBLE_IMPACT"
+        paths[key] = confirmed.get(target, path)
+    return ImpactResult(f"{len(observed & expected_edges)}/{len(expected_edges)}",
+                        sorted(observed), impacts, paths)

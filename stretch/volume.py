@@ -1,3 +1,13 @@
+from datetime import datetime
+from fractions import Fraction
+from math import isfinite
+from statistics import mean, stdev
+
+
+def _nonnegative_number(value):
+    return type(value) in (int, float) and isfinite(value) and value >= 0
+
+
 def volume_check(baseline: int, observed: int, minimum: float = 0.75) -> dict:
     """Nhận số hàng nền, số quan sát cùng cửa sổ và ngưỡng tối thiểu.
     Trả {"volume_ratio": float hoặc None, "action": "WARN" hoặc "PASS"}.
@@ -6,7 +16,10 @@ def volume_check(baseline: int, observed: int, minimum: float = 0.75) -> dict:
 
     Khi bị kẹt, xem docs/PSEUDOCODE.md và Ch5 s45–s58.
     """
-    raise NotImplementedError("TODO S6: volume_check")
+    if baseline < 0 or observed < 0 or not 0 <= minimum <= 1:
+        raise ValueError("Invalid volume or threshold")
+    ratio = observed / baseline if baseline else None
+    return {"volume_ratio": ratio, "action": "WARN" if ratio is not None and ratio < minimum else "PASS"}
 
 
 def freshness_check(checked_at: str, latest_published_at: str, max_minutes: float = 15) -> dict:
@@ -18,7 +31,14 @@ def freshness_check(checked_at: str, latest_published_at: str, max_minutes: floa
 
     Khi bị kẹt, xem docs/PSEUDOCODE.md và Ch5 s45–s58.
     """
-    raise NotImplementedError("TODO S6: freshness_check")
+    checked = datetime.fromisoformat(checked_at)
+    published = datetime.fromisoformat(latest_published_at)
+    if checked.tzinfo is None or published.tzinfo is None or not 0 < max_minutes < float("inf"):
+        raise ValueError("Require timezone-aware timestamps and a positive finite limit")
+    age = (checked - published).total_seconds() / 60
+    if age < 0:
+        raise ValueError("Publication timestamp cannot be in the future")
+    return {"age_minutes": age, "action": "WARN" if age > max_minutes else "PASS"}
 
 
 def baseline_band(history: list, observed, sensitivity: float = 3, direction: str = "drop") -> dict:
@@ -33,7 +53,17 @@ def baseline_band(history: list, observed, sensitivity: float = 3, direction: st
 
     Khi bị kẹt, xem docs/PSEUDOCODE.md và Ch5 s45–s58.
     """
-    raise NotImplementedError("TODO S6: baseline_band")
+    if (len(history) < 2 or not all(map(_nonnegative_number, [*history, observed]))
+            or not _nonnegative_number(sensitivity) or sensitivity == 0
+            or direction not in {"drop", "spike", "both"}):
+        raise ValueError("Invalid baseline, sensitivity or direction")
+    expected, deviation = mean(history), stdev(history)
+    lower, upper = expected - sensitivity * deviation, expected + sensitivity * deviation
+    warn = (direction in {"drop", "both"} and observed < lower
+            or direction in {"spike", "both"} and observed > upper)
+    return {"expected": round(expected, 2), "lower": round(lower, 2), "upper": round(upper, 2),
+            "z_score": round((observed - expected) / deviation, 2) if deviation else None,
+            "action": "WARN" if warn else "PASS"}
 
 
 def distribution_check(history: list, observed: dict, value: str = "paid", sensitivity: float = 3) -> dict:
@@ -45,7 +75,14 @@ def distribution_check(history: list, observed: dict, value: str = "paid", sensi
 
     Khi bị kẹt, xem docs/PSEUDOCODE.md và Ch5 s45–s58.
     """
-    raise NotImplementedError("TODO S6: distribution_check")
+    def share(counts):
+        if not all(map(_nonnegative_number, counts.values())) or not sum(counts.values()):
+            raise ValueError("Invalid distribution counts")
+        return counts.get(value, 0) / sum(counts.values())
+
+    current = share(observed)
+    band = baseline_band([share(batch) for batch in history], current, sensitivity, "both")
+    return {"share": current, **band}
 
 
 def slo_check(good: int, total: int, target: float = 0.99) -> dict:
@@ -57,4 +94,10 @@ def slo_check(good: int, total: int, target: float = 0.99) -> dict:
 
     Khi bị kẹt, xem docs/PSEUDOCODE.md và Ch5 s45–s58.
     """
-    raise NotImplementedError("TODO S6: slo_check")
+    if not 0 <= good <= total or not 0 < target < 1:
+        raise ValueError("Invalid SLO counts or target")
+    if total == 0:
+        return {"sli": None, "budget_remaining": None, "action": "PASS"}
+    sli, objective = Fraction(good, total), Fraction(str(target))
+    return {"sli": float(sli), "budget_remaining": float((sli - objective) / (1 - objective)),
+            "action": "PASS" if sli >= objective else "WARN"}

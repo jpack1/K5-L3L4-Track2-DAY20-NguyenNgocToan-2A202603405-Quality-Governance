@@ -12,4 +12,11 @@ def check_training(rows):
 
     Khi bị kẹt, xem docs/PSEUDOCODE.md và Ch8 s83–s92.
     """
-    raise NotImplementedError("TODO S7: check_training")
+    splits, future = defaultdict(set), set()
+    for row in rows:
+        splits[row["order_id"]].add(row["split"])
+        if parse_utc(row["available_at"]) > parse_utc(row["prediction_at"]):
+            future.add(row["feature_id"])
+    overlaps = sorted(order for order, labels in splits.items() if len(labels) > 1)
+    return {"decision": "HOLD" if future or overlaps else "PASS",
+            "future_features": sorted(future), "overlap_orders": overlaps}
